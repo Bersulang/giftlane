@@ -81,6 +81,8 @@ export type FlowEvent =
   | { type: 'stopped'; code: string; reason: string; charged: 'no' | 'maybe' }
 
 export interface Api {
+  /** 是不是在 macOS 上运行，界面据此给红绿灯按钮让位置 */
+  mac: boolean
   /** 按礼品卡地区向第三方地址服务生成一份当地账单地址，不保存 */
   generateBilling(region: RegionId): Promise<{ ok: true; billing: Billing } | { ok: false; error: string }>
   listContacts(): Promise<Contact[]>

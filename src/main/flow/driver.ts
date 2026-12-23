@@ -1,4 +1,4 @@
-import { BrowserWindow, type WebContents } from 'electron'
+import { app, BrowserWindow, type WebContents } from 'electron'
 import kit from './kit.js?raw'
 import { FlowStop, sleep } from './stop'
 
@@ -11,6 +11,8 @@ export class PageDriver {
   private lastLoad = 0
   private pending = new Set<number>()
   private lastNet = 0
+  /** 主页面打开过多少次，用来看出提交之后页面有没有换过 */
+  loads = 0
 
   constructor(private trusted: (url: URL) => boolean, title: string) {
     this.win = new BrowserWindow({
@@ -50,6 +52,7 @@ export class PageDriver {
         this.pending.clear()
       }
     })
+    this.wc.on('did-navigate', () => this.loads++)
     this.win.on('page-title-updated', (e) => e.preventDefault())
   }
 
@@ -127,7 +130,10 @@ export class PageDriver {
   }
 
   show() {
-    if (this.alive) this.win.show()
+    if (!this.alive) return
+    this.win.show()
+    // macOS 不让后台软件抢到前面，跳动 Dock 图标提醒用户。软件已在前台时不会跳
+    app.dock?.bounce('critical')
   }
 
   hide() {

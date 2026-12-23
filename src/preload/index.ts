@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { Api, FlowEvent, OrderRow } from '../shared/types'
 
 const api: Api = {
+  mac: process.platform === 'darwin',
   generateBilling: (region) => ipcRenderer.invoke('billing:generate', region),
   listContacts: () => ipcRenderer.invoke('contacts:list'),
   saveContact: (c) => ipcRenderer.invoke('contacts:save', c),

@@ -28,6 +28,8 @@ interface Status {
   confirmed: boolean
   alerts: string[]
   challenge: boolean
+  /** 正停在填银行卡的页面 */
+  billing: boolean
 }
 
 interface GiftForm {
@@ -195,8 +197,18 @@ export async function runOrder(d: PageDriver, o: StartRequest, origin: string, h
     }
     await need(matches, 'mismatch', '页面上的金额、邮箱或留言和你填的不一致', 6000)
     check()
+    const loads = d.loads
     if (!(await d.tap(a('add-to-cart')))) throw new FlowStop('bag', '“加入购物袋”按钮没有响应')
-    if (await until(onPage(/^\/shop\/bag\/?$/), T.step / 2)) break
+    const inBag = onPage(/^\/shop\/bag\/?$/)
+    // 又打开了礼品卡页并停在那里，就是被退回了，不用等满时间
+    let back = 0
+    await until(async () => {
+      if (await inBag()) return true
+      if (d.loads === loads || !/\/buy-giftcard\//.test(path())) back = 0
+      else back ||= Date.now()
+      return back > 0 && Date.now() - back > 2000
+    }, T.step / 2)
+    if (await inBag()) break
     // Apple 有时会不给原因地把表单退回空白页。不伪装、不自动重来，由用户决定要不要再填一次。
     if (tries === 2 || !(await h.refused())) throw new FlowStop('refused', 'Apple 没有接受这次提交')
   }
@@ -295,6 +307,7 @@ export async function runOrder(d: PageDriver, o: StartRequest, origin: string, h
   // 7. 等结果
   h.step('confirm')
   since = Date.now()
+  let billing = 0
   while (Date.now() - since < T.confirm) {
     const before = Date.now()
     await settle()
@@ -308,6 +321,13 @@ export async function runOrder(d: PageDriver, o: StartRequest, origin: string, h
       }
       // 退回了可以再次下单的页面并给出提示。其他语言认不出是不是拒付，按结果未知处理
       if (s.place && !s.busy && Date.now() - since > 8000) throw new FlowStop('unknown', said)
+    }
+    // 官网不一定弹提示，付款没通过时会直接退回填银行卡的页面。停稳了才算，避免把中途的刷新当成拒付
+    if (!s?.billing || s.confirmed) billing = 0
+    else billing ||= Date.now()
+    if (billing && Date.now() - billing > 4000 && d.isQuiet(600)) {
+      const said = await d.peek<string>('refusal')
+      throw new FlowStop('declined', `Apple 退回了填银行卡的页面，付款没有通过。可能是余额不足、超过限额，或被银行拦截，具体以银行通知为准${said ? `。Apple 提示：${said}` : ''}`)
     }
     await sleep(250)
   }

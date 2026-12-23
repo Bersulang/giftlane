@@ -23,6 +23,12 @@ globalThis.__gl ??= (() => {
     const known = all('[data-autom="continue-button-placeOrder"]').filter(shown)
     return known.length ? known : buttons().filter((b) => PLACE.test(text(b) || b.value))
   }
+  // 付款没通过时的说法。只找最里面的一小段文字，按钮和选项不算
+  const REFUSAL = /declin|insufficient|not authorized|authoriz\w* (has )?failed|(couldn.t|could not|unable to|can.t|cannot) (be )?(process|authoriz|complet)\w*|(problem|issue) with your (payment|card)/i
+  const refusal = () => {
+    const found = all('body *').filter((e) => REFUSAL.test(e.textContent ?? '') && shown(e) && !e.closest('button, a, label, select, script, style, nav, footer') && text(e).length <= 240)
+    return text(found.find((e) => !found.some((x) => x !== e && e.contains(x))))
+  }
   const buttons = () => all('button, input[type=submit]').filter(shown)
 
   return {
@@ -109,9 +115,11 @@ globalThis.__gl ??= (() => {
         orderNumber: number,
         confirmed,
         alerts: [...new Set(alerts)].slice(0, 4),
-        challenge
+        challenge,
+        billing: !place.length && ['card-number-input', 'continue-button-review'].every((n) => all(`[data-autom="${n}"]`).some(shown))
       }
     },
+    refusal,
     /** 游客订单页上的状态文字。不在订单页就返回 null */
     orderPage() {
       if (!/\/shop\/order\/(?!list)|\/vieworder\//.test(location.pathname)) return null
@@ -149,6 +157,8 @@ globalThis.__gl ??= (() => {
         ...new Set(all('main [data-autom], [id^="checkout"] , button').filter(shown).map((e) =>
           `${e.tagName.toLowerCase()} ${clean(e.dataset.autom ?? e.id ?? '')}${e.tagName === 'BUTTON' ? ` "${clean(text(e))}"` : ''}${e.disabled ? ' disabled' : ''}`))
       ].slice(0, 80).concat(
+        // 提示类元素的写法，用来适配官网的报错
+        [...new Set(all('[class*="error" i], [class*="alert" i], [class*="notif" i], [role=status]').filter((e) => shown(e) && text(e)).map((e) => `${e.tagName.toLowerCase()} .${clean(String(e.className))} "${clean(text(e))}"`))].slice(0, 12),
         // 核对页金额区的结构，数字已抹掉
         [...new Set(all('.rs-review-summary [class*="summary"], .rs-summary-total').filter(shown).map((e) => `${e.tagName.toLowerCase()} .${clean(String(e.className))} "${clean(text(e))}"`))].slice(0, 25)
       ).join('\n')

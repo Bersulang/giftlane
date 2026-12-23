@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-export type Scenario = 'ok' | 'no-total' | 'foreign-error' | 'refused' | 'refused-once' | 'declined' | 'silent' | 'wrong-total' | 'bag-mismatch' | 'bad-card' | 'bank-frame' | 'bank-redirect' | 'layout-changed'
+export type Scenario = 'ok' | 'no-total' | 'foreign-error' | 'refused' | 'refused-once' | 'declined' | 'bounced' | 'bounced-text' | 'silent' | 'wrong-total' | 'bag-mismatch' | 'bad-card' | 'bank-frame' | 'bank-redirect' | 'layout-changed'
 
 /** 各地区官网的差异，按真实页面抄录 */
 interface Shop {
@@ -146,6 +146,8 @@ export async function mockStore(scenario: Scenario): Promise<MockStore> {
       // 真实的核对页没有顶部的金额按钮，总额在合计那一行；小计和运费不能当成总额
       const review=()=>{A('companionbar-button')?.remove();$('#box').innerHTML='<div class=rs-review-summary><h2>Your Total</h2><div class=rs-summary-labelandvaluecontainer><span>Subtotal</span><div class=rs-summary-value>${shop.show(Number(cart?.amount) + 1)}</div></div><div class="rs-summary-labelandvaluecontainer rs-summary-total"><span>Total</span><div class=rs-summary-value>'+(scenario==='no-total'?'':total)+'</div></div></div><label><input type=checkbox id=x.termsAndConditions>Terms</label><button data-autom=continue-button-placeOrder id=place>${shop.place}</button><div id=out></div>';
         $('#place').onclick=()=>{post('/place',{terms:$('input').checked});$('#place').disabled=true;later(()=>{if(scenario==='declined'){$('#out').innerHTML='<div role=alert>Your payment authorization failed. Your card was declined.</div>';$('#place').disabled=false}
+          // 2026-12-23 真实遇到的拒付：没有 role=alert，直接回到填卡页
+          else if(scenario.startsWith('bounced')){billing();A('checkout-billingOptions-CREDIT').click();if(scenario==='bounced-text')$('#box').insertAdjacentHTML('beforeend','<div><p>Your payment could not be authorized.</p></div>')}
           else if(scenario==='foreign-error'){$('#out').innerHTML='<div role=alert>Une erreur est survenue.</div>';$('#place').disabled=false}
           else if(scenario!=='silent')$('main').innerHTML='<h1>${shop.thanks}</h1><p>W1234567890</p>'},700)}};
       ${step === 'review' ? 'review()' : 'billing()'}`)

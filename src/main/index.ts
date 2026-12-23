@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, safeStorage, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, safeStorage, shell, type IpcMainInvokeEvent } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -9,6 +9,7 @@ import { cardBrand, digits, EMAIL, luhn, validateBilling, validateCard, validate
 import { Store } from './db'
 import { sampleAddress } from './address'
 import { PageDriver } from './flow/driver'
+import { macMenu } from './menu'
 import { saveStop, scrub } from './log'
 import { runOrder } from './flow/run'
 import { lookupOrder } from './flow/track'
@@ -24,6 +25,8 @@ if (testData) app.setPath('userData', testData)
 const STORE = testOrigin ?? 'https://www.apple.com'
 const trusted = (u: URL) =>
   testOrigin ? u.origin === testOrigin : u.protocol === 'https:' && (u.hostname === 'apple.com' || u.hostname.endsWith('.apple.com'))
+
+const mac = process.platform === 'darwin'
 
 let main: BrowserWindow | null = null
 let store: Store
@@ -49,7 +52,8 @@ function createWindow() {
     backgroundColor: '#4560c4',
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#1a1f4b', height: 44 },
+    // macOS 用左上角自带的红绿灯按钮，位置和 styles.css 里 .mac .brand 对齐
+    ...(mac ? { trafficLightPosition: { x: 20, y: 20 } } : { titleBarOverlay: { color: '#00000000', symbolColor: '#1a1f4b', height: 44 } }),
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: true, contextIsolation: true, spellcheck: false }
   })
   main.once('ready-to-show', () => main?.show())
@@ -74,8 +78,10 @@ function createWindow() {
   else void main.loadFile(rendererFile)
 }
 
-/** 窗口按钮在白色面板上用深色，在彩色舞台上用白色 */
-const tintControls = (onStage: boolean) => main?.setTitleBarOverlay({ color: '#00000000', symbolColor: onStage ? '#ffffff' : '#1a1f4b' })
+/** 窗口按钮在白色面板上用深色，在彩色舞台上用白色。macOS 的按钮颜色由系统决定，也没有这个方法 */
+const tintControls = (onStage: boolean) => {
+  if (!mac) main?.setTitleBarOverlay({ color: '#00000000', symbolColor: onStage ? '#ffffff' : '#1a1f4b' })
+}
 
 const emit = (e: FlowEvent) => main?.webContents.send('flow', e)
 
@@ -85,12 +91,20 @@ async function runJob(req: StartRequest, id: number) {
   const abort = new AbortController()
   const mine: Job = { driver, abort, running: true, submitted: false }
   job = mine
+  // macOS 会让退到后台的软件打盹，拖慢甚至卡住下单
+  const awake = mac ? powerSaveBlocker.start('prevent-app-suspension') : undefined
   // 失败时写进日志：每一步什么时候开始、去过哪些页面
   const trail: string[] = []
   const note = (what: string) => trail.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${what}`)
   driver.win.webContents.on('did-navigate', (_e, url, code) => {
     const u = new URL(url)
     note(`  页面 ${code} ${u.host}${u.pathname.replace(/\d{4,}/g, '#')}`)
+  })
+  // 只记状态码和路径，看得出提交后是进了购物袋还是被退回
+  driver.win.webContents.session.webRequest.onBeforeRedirect({ urls: ['<all_urls>'] }, (r) => {
+    if (r.resourceType !== 'mainFrame') return
+    const u = new URL(r.redirectURL)
+    note(`  ${r.method} ${r.statusCode} 转到 ${u.host}${u.pathname.replace(/\d{4,}/g, '#')}`)
   })
   // 用户手动关掉了页面窗口，等同于停止
   driver.win.on('closed', () => abort.abort())
@@ -149,6 +163,7 @@ async function runJob(req: StartRequest, id: number) {
     // 卡信息只活到这里
     req.card = { number: '', expiry: '', cvv: '' }
     mine.running = false
+    if (awake !== undefined) powerSaveBlocker.stop(awake)
     driver.destroy()
   }
 }
@@ -240,7 +255,11 @@ function registerIpc() {
       const number = digits(String(c.number))
       const expiry = digits(String(c.expiry))
       if (!safeStorage.isEncryptionAvailable() || !luhn(number) || expiry.length !== 4) return false
-      store.saveCard({ number, expiry })
+      try {
+        store.saveCard({ number, expiry })
+      } catch {
+        return false // macOS 上用户可以拒绝访问钥匙串，这时不保存，照常付款
+      }
     }
     return true
   })
@@ -276,7 +295,8 @@ else {
     main?.focus()
   })
   void app.whenReady().then(() => {
-    Menu.setApplicationMenu(null)
+    // macOS 的复制、粘贴、退出等快捷键都靠菜单，不能去掉
+    Menu.setApplicationMenu(mac ? macMenu() : null)
     store = new Store(join(app.getPath('userData'), 'giftlane.db'), {
       encrypt: (t) => safeStorage.encryptString(t),
       decrypt: (b) => safeStorage.decryptString(b)
@@ -284,6 +304,14 @@ else {
     registerIpc()
     watchOrders()
     createWindow()
+  })
+  // Command+Q 会先关掉银行验证窗口再轮到主窗口，所以要在这里就拦住
+  app.on('before-quit', (e) => {
+    if (job?.running && job.submitted) e.preventDefault()
+  })
+  // 点 Dock 图标时还原最小化的窗口
+  app.on('activate', () => {
+    if (main?.isMinimized()) main.restore()
   })
   app.on('window-all-closed', () => app.quit())
 }

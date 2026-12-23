@@ -34,6 +34,15 @@ async function opened(scenario: Scenario, env?: Record<string, string>) {
 }
 
 describe.concurrent('完整下单流程', () => {
+it.runIf(process.platform === 'darwin')('macOS：菜单里有复制粘贴和退出，品牌不被红绿灯按钮挡住', async ({ open, expect }) => {
+  const { app, page } = await open('ok')
+  const roles = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.flatMap((m) => m.submenu?.items.map((i) => i.role?.toLowerCase()) ?? []) ?? [])
+  expect(roles).toEqual(expect.arrayContaining(['cut', 'copy', 'paste', 'selectall', 'quit', 'close']))
+  const lights = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getWindowButtonPosition())
+  const brand = await page.locator('.brand').boundingBox()
+  expect(brand!.x).toBeGreaterThan(lights!.x + 60)
+})
+
 it('自定义面额从头走到订单号，后台完成，只下一次单，磁盘上没有卡号', async ({ open, expect }) => {
   const { buy, heading, visibleWindows, page, store, data } = await open('ok')
   await buy('30.5')
@@ -280,6 +289,17 @@ it('银行拒绝：说明原因，不重试', async ({ open, expect }) => {
   await page.waitForTimeout(1500)
   expect(store.placed).toHaveLength(1)
 })
+
+for (const scenario of ['bounced', 'bounced-text'] as const) {
+it(`${scenario}：付款后退回填卡页，提示付款没有通过，不重试`, async ({ open, expect }) => {
+  const { buy, heading, page, store } = await open(scenario, { GIFTLANE_TEST_LIMITS: '{"step":9000,"confirm":15000}' })
+  await buy()
+  await heading('付款被拒绝')
+  await page.getByText(/可能是余额不足/).waitFor()
+  expect(await page.getByText(/could not be authorized/).count()).toBe(scenario === 'bounced-text' ? 1 : 0)
+  expect(store.placed).toHaveLength(1)
+})
+}
 
 it('点了下单但没结果：标为未知，不重试，下次购买时提醒', async ({ open, expect }) => {
   const { buy, heading, page, store } = await open('silent')

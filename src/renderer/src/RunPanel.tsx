@@ -56,7 +56,7 @@ export function RunPanel({ run, onLeave }: { run: Run; onLeave: (next: 'gift' | 
           <motion.div key="steps" exit={{ opacity: 0, y: -16 }}>
             <h1>{run.refused ? 'Apple 退回了表单' : run.attention ? '银行需要你验证' : `正在买 ${money(run.amount, run.region)}`}</h1>
             <p className="run-lead" aria-live="polite">
-              {run.refused ? '没有扣款。要重新填一次吗？' : run.attention ? '在弹出的窗口里完成' : <>已用 <Elapsed start={run.start} />，你可以先去做别的</>}
+              {run.refused ? '没有扣款。这一步偶尔会被退回，重新填写通常就能继续' : run.attention ? '在弹出的窗口里完成' : <>已用 <Elapsed start={run.start} />，你可以先去做别的</>}
             </p>
             <ol className="steps">
               {STEPS.map((s, i) => {

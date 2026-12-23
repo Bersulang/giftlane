@@ -7,7 +7,7 @@
   --ribbon: #ffc928;
   --bad: #b3261e;
   --num: 'Unbounded Variable', 'Noto Sans SC Variable', sans-serif;
-  font-family: 'Noto Sans SC Variable', 'Microsoft YaHei UI', sans-serif;
+  font-family: 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
   font-size: 15px;
   line-height: 1.6;
   color: var(--ink);
@@ -31,6 +31,10 @@ ul, ol { list-style: none; padding: 0; }
 /* 左侧舞台 */
 .brand { position: absolute; left: 24px; top: 20px; display: flex; align-items: center; gap: 9px; z-index: 1; }
 .brand b { font: 600 15px/1 var(--num); letter-spacing: -0.01em; }
+/* macOS：左上角是红绿灯按钮，品牌往右让；右上角没有按钮，整条都能拖 */
+.mac .drag { right: 0; }
+.mac .brand { left: 96px; top: 13px; }
+.mac body { overscroll-behavior: none; }
 .logo { overflow: visible; }
 .stage { position: relative; flex: none; height: 100%; background: var(--hue); color: #fff; overflow: hidden; z-index: 2; }
 .stage-in { position: relative; height: 100%; display: flex; align-items: center; justify-content: center; padding: 48px 40px; }

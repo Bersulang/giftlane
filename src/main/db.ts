@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import type { FormId, Values } from '../shared/forms'
 import type { Addresses, OrderInput, OrderRow, OrderStatus, Contact, SavedCard } from '../shared/types'
 
-/** 用系统密钥加解密（Windows 上是 DPAPI）。测试里可以换成假的。 */
+/** 用系统密钥加解密（Windows 上是 DPAPI，macOS 上是钥匙串）。测试里可以换成假的。 */
 export interface Vault {
   encrypt(text: string): Buffer
   decrypt(data: Buffer): string

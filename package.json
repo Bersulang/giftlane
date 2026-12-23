@@ -1,6 +1,6 @@
 {
   "name": "giftlane",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "一次填好，后台完成 Apple 电子礼品卡购买的桌面工具（非官方）",
   "main": "out/main/index.js",
   "scripts": {
@@ -10,7 +10,8 @@
     "test": "vitest run --project unit",
     "test:e2e": "electron-vite build && vitest run --project e2e",
     "test:live": "vite build -c test/live/vite.config.ts && electron test-artifacts/live-build/main.cjs",
-    "dist": "electron-vite build && electron-builder --win"
+    "dist": "electron-vite build && electron-builder --win",
+    "dist:mac": "electron-vite build && electron-builder --mac"
   },
   "devDependencies": {
     "@fontsource-variable/noto-sans-sc": "^5.3.2",
@@ -56,6 +57,22 @@
         "portable"
       ],
       "icon": "build/icon.png"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Giftlane-${version}-mac-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
