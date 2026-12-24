@@ -58,6 +58,9 @@
 | macOS（Apple 芯片） | `Giftlane-版本号-mac-arm64.dmg` |
 | macOS（Intel） | `Giftlane-版本号-mac-x64.dmg` |
 
+> [!IMPORTANT]
+> 这是唯一的官方下载地址。其他来源的安装包可能被改过，甚至会偷走你的银行卡信息。核对文件和举报假冒版本的方法见[安全说明](SECURITY.md)。
+
 安装包没有开发者签名：
 
 - **Windows** 可能提示“未知发布者”。
@@ -124,6 +127,16 @@ npm run test:live   # 在 Apple 官网试跑到填银行卡之前就停；加 --
 
 以上内容不构成法律或财务建议。
 
+## 名称和 Logo
+
+代码可以按 MIT 许可自由使用、修改和分发。“Giftlane”这个名称和 Logo（`build/logo.svg`、`build/icon.png` 及界面里的同款图形）用来表明软件出自本项目，不随代码一起授权：
+
+- **发布修改版时**，请换成自己的名称和图标，并写明是基于 Giftlane 修改的非官方版本。
+- **不要**让人误以为你的版本是官方版本，或得到了本项目的认可。
+- **可以**在介绍、评测和说明来源时提到 Giftlane，也可以在自己的仓库里保留未发布的 fork。
+
+发现假冒版本，请看[安全说明](SECURITY.md#发现假冒版本)。
+
 ## 许可
 
-代码以 [MIT 许可](LICENSE) 发布。界面字体 Noto Sans SC 和 Unbounded 使用 SIL Open Font License 1.1。
+代码以 [MIT 许可](LICENSE) 发布，名称和 Logo 除外，见上一节。界面字体 Noto Sans SC 和 Unbounded 使用 SIL Open Font License 1.1。
